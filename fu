@@ -1,0 +1,63 @@
+from freqtrade.strategy import IStrategy
+import pandas as pd
+import talib.abstract as ta
+
+
+class RSIStructureBot(IStrategy):
+
+    timeframe = '5m'
+
+    minimal_roi = {
+        "0": 0.02
+    }
+
+    stoploss = -0.20
+
+    process_only_new_candles = True
+    startup_candle_count = 50
+
+    def populate_indicators(self, dataframe: pd.DataFrame, metadata: dict) -> pd.DataFrame:
+
+        dataframe['rsi'] = ta.RSI(dataframe, timeperiod=14)
+
+        dataframe['rsi_htf'] = ta.RSI(dataframe['close'], timeperiod=14)
+
+        dataframe['bullish'] = (
+            (dataframe['close'] > dataframe['open']) &
+            (dataframe['close'].shift(1) < dataframe['open'].shift(1)) &
+            (dataframe['close'] > dataframe['open'].shift(1))
+        )
+
+        dataframe['bearish'] = (
+            (dataframe['close'] < dataframe['open']) &
+            (dataframe['close'].shift(1) > dataframe['open'].shift(1)) &
+            (dataframe['close'] < dataframe['open'].shift(1))
+        )
+
+        return dataframe
+
+
+    def populate_buy_trend(self, dataframe: pd.DataFrame, metadata: dict) -> pd.DataFrame:
+
+        dataframe.loc[
+            (
+                (dataframe['rsi'] < 40) &
+                (dataframe['bullish'])
+            ),
+            'buy'
+        ] = 1
+
+        return dataframe
+
+
+    def populate_sell_trend(self, dataframe: pd.DataFrame, metadata: dict) -> pd.DataFrame:
+
+        dataframe.loc[
+            (
+                (dataframe['rsi'] > 60) &
+                (dataframe['bearish'])
+            ),
+            'sell'
+        ] = 1
+
+        return dataframe
